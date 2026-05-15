@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Age Calculator</title>
+
+  <!-- js-datepicker CSS -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/js-datepicker/5.18.0/datepicker.min.css"/>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: #f4f4f4;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 20px;
+      box-shadow: 0 6px 32px rgba(0,0,0,0.10);
+      padding: 48px 40px 44px;
+      width: 100%;
+      max-width: 480px;
+      text-align: center;
+    }
+
+    h1 {
+      font-size: 36px;
+      font-weight: 800;
+      color: #111;
+      margin-bottom: 36px;
+      letter-spacing: -0.5px;
+    }
+
+    label {
+      display: block;
+      text-align: left;
+      font-size: 15px;
+      color: #333;
+      margin-bottom: 10px;
+    }
+
+    /* Override datepicker input */
+    #datepicker-input {
+      width: 100%;
+      padding: 14px 18px;
+      font-size: 16px;
+      border: 2px solid #222;
+      border-radius: 12px;
+      outline: none;
+      cursor: pointer;
+      background: #fff;
+      color: #111;
+      transition: border-color 0.2s;
+      font-family: inherit;
+    }
+    #datepicker-input:focus { border-color: #555; }
+    #datepicker-input.error { border-color: #e03131; }
+
+    .error-msg {
+      text-align: left;
+      font-size: 13px;
+      color: #e03131;
+      margin-top: 6px;
+      min-height: 18px;
+    }
+
+    button {
+      width: 100%;
+      margin-top: 16px;
+      padding: 15px;
+      background: #555;
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      font-size: 17px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+      font-family: inherit;
+    }
+    button:hover  { background: #333; }
+    button:active { transform: scale(0.98); }
+
+    .result {
+      margin-top: 28px;
+      font-size: 20px;
+      color: #111;
+      min-height: 32px;
+      line-height: 1.5;
+    }
+    .result strong { font-weight: 800; }
+    .result.hidden { visibility: hidden; }
+
+    /* Datepicker popup tweaks */
+    .qs-datepicker-container {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      border-radius: 14px;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.15);
+      border: 1px solid #ddd;
+    }
+    .qs-controls { background: #555; border-radius: 14px 14px 0 0; }
+    .qs-month-year { color: #fff; font-weight: 700; }
+    .qs-arrow .qs-arrow-fill { fill: #fff; }
+    .qs-day { font-weight: 600; color: #777; }
+    .qs-active { background: #555 !important; border-radius: 8px; }
+    .qs-num:hover { background: #eee; border-radius: 8px; }
+  </style>
+</head>
+<body>
+
+<div class="card">
+  <h1>Age Calculator</h1>
+
+  <label for="datepicker-input">Enter your birth date:</label>
+  <input id="datepicker-input" type="text" placeholder="DD/MM/YYYY" readonly/>
+  <div class="error-msg" id="error-msg"></div>
+
+  <button id="calc-btn">Calculate</button>
+
+  <div class="result hidden" id="result"></div>
+</div>
+
+<!-- js-datepicker -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/js-datepicker/5.18.0/datepicker.min.js"></script>
+<!-- Luxon -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/luxon/3.4.4/luxon.min.js"></script>
+
+<script>
+  const { DateTime } = luxon;
+
+  let selectedDate = null;
+
+  // Init datepicker
+  const picker = datepicker('#datepicker-input', {
+    maxDate: new Date(),           // can't pick future dates
+    startDay: 1,                   // Monday first
+    customDays: ['Su','Mo','Tu','We','Th','Fr','Sa'],
+    formatter(input, date) {
+      // Display as DD/MM/YYYY
+      const d = String(date.getDate()).padStart(2, '0');
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const y = date.getFullYear();
+      input.value = `${d}/${m}/${y}`;
+    },
+    onSelect(instance, date) {
+      selectedDate = date;
+      document.getElementById('datepicker-input').classList.remove('error');
+      document.getElementById('error-msg').textContent = '';
+    },
+  });
+
+  document.getElementById('calc-btn').addEventListener('click', () => {
+    const input     = document.getElementById('datepicker-input');
+    const errorMsg  = document.getElementById('error-msg');
+    const resultEl  = document.getElementById('result');
+
+    // Validate
+    if (!selectedDate) {
+      input.classList.add('error');
+      errorMsg.textContent = 'Please select a valid birth date.';
+      resultEl.classList.add('hidden');
+      return;
+    }
+
+    const birth = DateTime.fromJSDate(selectedDate);
+    const now   = DateTime.now();
+
+    if (birth > now) {
+      input.classList.add('error');
+      errorMsg.textContent = 'Birth date cannot be in the future.';
+      resultEl.classList.add('hidden');
+      return;
+    }
+
+    // Calculate diff
+    const diff = now.diff(birth, ['years', 'months', 'days']).toObject();
+    const years  = Math.floor(diff.years);
+    const months = Math.floor(diff.months);
+    const days   = Math.floor(diff.days);
+
+    // Build readable string
+    const parts = [];
+    if (years  > 0) parts.push(`<strong>${years} year${years  !== 1 ? 's' : ''}</strong>`);
+    if (months > 0) parts.push(`<strong>${months} month${months !== 1 ? 's' : ''}</strong>`);
+    if (days   > 0) parts.push(`<strong>${days} day${days !== 1 ? 's' : ''}</strong>`);
+
+    const ageStr = parts.length ? parts.join(' ') : '<strong>less than a day</strong>';
+
+    resultEl.innerHTML = `You are ${ageStr} old`;
+    resultEl.classList.remove('hidden');
+
+    input.classList.remove('error');
+    errorMsg.textContent = '';
+  });
+</script>
+</body>
+</html>
